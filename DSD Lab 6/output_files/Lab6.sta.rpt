@@ -1,5 +1,5 @@
 TimeQuest Timing Analyzer report for Lab6
-Thu Nov 19 17:11:24 2026
+Wed Dec  2 15:09:50 2026
 Quartus II 64-Bit Version 15.0.2 Build 153 07/15/2015 SJ Web Edition
 
 
@@ -3591,7 +3591,7 @@ No non-DPA dedicated SERDES Receiver circuitry present in device or used in desi
 Info: *******************************************************************
 Info: Running Quartus II 64-Bit TimeQuest Timing Analyzer
     Info: Version 15.0.2 Build 153 07/15/2015 SJ Web Edition
-    Info: Processing started: Thu Nov 19 17:11:22 2026
+    Info: Processing started: Wed Dec  2 15:09:47 2026
 Info: Command: quartus_sta Lab6 -c Lab6
 Info: qsta_default_script.tcl version: #11
 Warning (20028): Parallel compilation is not licensed and has been disabled
@@ -3662,9 +3662,9 @@ Info (332146): Worst-case minimum pulse width slack is -3.000
 Info (332102): Design is not fully constrained for setup requirements
 Info (332102): Design is not fully constrained for hold requirements
 Info: Quartus II 64-Bit TimeQuest Timing Analyzer was successful. 0 errors, 5 warnings
-    Info: Peak virtual memory: 952 megabytes
-    Info: Processing ended: Thu Nov 19 17:11:24 2026
-    Info: Elapsed time: 00:00:02
-    Info: Total CPU time (on all processors): 00:00:02
+    Info: Peak virtual memory: 955 megabytes
+    Info: Processing ended: Wed Dec  2 15:09:50 2026
+    Info: Elapsed time: 00:00:03
+    Info: Total CPU time (on all processors): 00:00:03
 
 
