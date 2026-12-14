@@ -1,0 +1,4 @@
+15:24:01 ERROR : Workspace location /home/user/Documents/GitHub/Vaanika_ECEVlab/Final Project/Final Project/Final Project.sw contains spaces. Please switch to a workspace without spaces in its path.
+15:24:02 INFO  : Launching XSCT server: xsct -n  -interactive /home/user/Documents/GitHub/Vaanika_ECEVlab/Final Project/Final Project/Final Project.sw/temp_xsdb_launch_script.tcl
+15:24:02 INFO  : Platform repository initialization has completed.
+15:24:02 INFO  : Registering command handlers for Vitis TCF services

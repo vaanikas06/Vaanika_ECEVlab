@@ -1,0 +1,50 @@
+{
+   "ActiveEmotionalView":"Default View",
+   "Default View_ScaleFactor":"0.712628",
+   "Default View_TopLeft":"-29,-638",
+   "ExpandedHierarchyInLayout":"",
+   "guistr":"# # String gsaved with Nlview 7.0r4  2019-12-20 bk=1.5203 VDI=41 GEI=36 GUI=JA:10.0 TLS
+#  -string -flagsOSRD
+preplace port DDR -pg 1 -lvl 6 -x 2090 -y -150 -defaultsOSRD
+preplace port FIXED_IO -pg 1 -lvl 6 -x 2090 -y -130 -defaultsOSRD
+preplace port jb -pg 1 -lvl 6 -x 2090 -y -440 -defaultsOSRD
+preplace port jc -pg 1 -lvl 6 -x 2090 -y -420 -defaultsOSRD
+preplace port leds_4bits -pg 1 -lvl 6 -x 2090 -y 230 -defaultsOSRD
+preplace port sws_4bits -pg 1 -lvl 6 -x 2090 -y 210 -defaultsOSRD
+preplace inst processing_system7_0 -pg 1 -lvl 2 -x 650 -y -60 -defaultsOSRD
+preplace inst axi_gpio_0 -pg 1 -lvl 1 -x 230 -y 220 -defaultsOSRD
+preplace inst axi_fifo_mm_s_0 -pg 1 -lvl 1 -x 230 -y 70 -defaultsOSRD
+preplace inst fir_compiler_0 -pg 1 -lvl 1 -x 230 -y -80 -defaultsOSRD
+preplace inst PmodDA1_0 -pg 1 -lvl 1 -x 230 -y -230 -defaultsOSRD
+preplace inst PmodAD1_0 -pg 1 -lvl 1 -x 230 -y -380 -defaultsOSRD
+preplace inst ps7_0_axi_periph -pg 1 -lvl 5 -x 1850 -y -240 -defaultsOSRD
+preplace inst rst_ps7_0_100M -pg 1 -lvl 4 -x 1480 -y -110 -defaultsOSRD
+preplace inst axi_fifo_mm_s_1 -pg 1 -lvl 3 -x 1100 -y -80 -defaultsOSRD
+preplace netloc processing_system7_0_FCLK_CLK0 1 0 5 -10 340 430 90 900 -180 1300 -210 1660
+preplace netloc processing_system7_0_FCLK_RESET0_N 1 2 2 910 -170 1290
+preplace netloc rst_ps7_0_100M_peripheral_aresetn 1 0 5 0 350 440J 200 920J 10 N 10 1680
+preplace netloc processing_system7_0_DDR 1 2 4 870J -480 N -480 N -480 2050
+preplace netloc processing_system7_0_FIXED_IO 1 2 4 880J -390 N -390 1660 -450 2040
+preplace netloc PmodAD1_0_Pmod_out 1 1 5 NJ -380 N -380 N -380 1670 -440 N
+preplace netloc PmodDA1_0_Pmod_out 1 1 5 440J -470 860 -490 N -490 N -490 2060
+preplace netloc processing_system7_0_M_AXI_GP0 1 2 3 890J -190 1290 -370 1680
+preplace netloc ps7_0_axi_periph_M00_AXI 1 0 6 30 -460 410J -450 NJ -450 1300 -460 NJ -460 2000
+preplace netloc ps7_0_axi_periph_M01_AXI 1 0 6 10 -500 NJ -500 NJ -500 N -500 NJ -500 2030
+preplace netloc ps7_0_axi_periph_M02_AXI 1 0 6 20 330 NJ 330 NJ 330 N 330 NJ 330 2010
+preplace netloc axi_gpio_0_GPIO2 1 1 5 NJ 230 NJ 230 N 230 NJ 230 NJ
+preplace netloc ps7_0_axi_periph_M03_AXI 1 0 6 50 320 NJ 320 NJ 320 N 320 NJ 320 2000
+preplace netloc axi_gpio_0_GPIO 1 1 5 NJ 210 NJ 210 N 210 NJ 210 NJ
+preplace netloc ps7_0_axi_periph_M04_AXI 1 2 4 920 -470 NJ -470 NJ -470 2020
+preplace netloc axi_fifo_mm_s_0_AXI_STR_TXD 1 0 2 30 300 410
+preplace netloc fir_compiler_0_M_AXIS_DATA 1 0 2 40 310 420
+preplace netloc axi_fifo_mm_s_1_AXI_STR_TXD 1 0 4 20 -470 420J -460 NJ -460 1280
+levelinfo -pg 1 -30 230 650 1100 1480 1850 2090
+pagesize -pg 1 -db -bbox -sgen -30 -560 2220 360
+"
+}
+{
+   "da_axi4_cnt":"5",
+   "da_board_cnt":"3",
+   "da_clkrst_cnt":"1",
+   "da_ps7_cnt":"1"
+}
