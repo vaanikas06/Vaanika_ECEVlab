@@ -1,19 +1,3 @@
-/*
- * Real-time programmable FIR filter, Zybo (Z7010)
- * Pmod AD1 (Digilent PmodAD1 IP, JB) -> PS -> AXI4-Stream FIFO -> FIR Compiler (PL, 31 taps, 4 coef sets)
- *                   -> AXI4-Stream FIFO -> PS -> Pmod DA1 (Digilent PmodDA1 IP, JC), output A1
- * A software FIR with the same coefficients runs instead when SW2 is up (fallback/comparison).
- * Fs = 48 kS/s, paced by the Cortex-A9 private timer (polled, no interrupts).
- *
- * Switches:  SW1:SW0 = mode  00 bypass | 01 low-pass 4 kHz | 10 high-pass 9 kHz | 11 band-pass 6-12 kHz
- *            SW3     = use built-in test signal (1 kHz + 9 kHz) instead of the ADC
- *            SW2     = 0: hardware FIR Compiler, 1: software FIR on the ARM
- * LEDs:      LD1:LD0 show the mode, LD2 = software FIR, LD3 = test signal
- * UART:      115200 baud, prints mode changes and timing every ~5 s
- *
- * ADC/DAC use the Digilent PmodAD1/PmodDA1 drivers (same calls as the Digilent demos).
- * FIFO, GPIO and timer are register-level (same steps as xllfifo_polling_example.c).
- */
 #include <stdint.h>
 #include "xil_io.h"
 #include "xil_printf.h"
@@ -79,18 +63,10 @@
 #define GPIO_SW        (GPIO_BASE + 0x00)  /* channel 1 data: switches */
 #define GPIO_LED       (GPIO_BASE + 0x08)  /* channel 2 data: LEDs */
 
-/* ---------- FIR coefficients: 31 taps, Q1.15, Hamming windowed-sinc, Fs = 48 kHz ---------- */
+/* ---------- Filter modes ----------
+ * The coefficients (4 sets x 31 taps, Q1.15) are NOT in this C file: they are in fir_coefs.coe,
+ * loaded into the FIR Compiler and built into the bitstream. C only picks which set to use. */
 #define NTAPS 31
-static const int16_t COEFS[4][NTAPS] = {
-    /* 0: BYPASS (delay of 15 samples, same latency as the filters) */
-    { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 32767, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
-    /* 1: LOW-PASS, -6 dB at 4 kHz. 1 kHz: 0 dB, 6 kHz: -30 dB, 9 kHz: -63 dB */
-    { 55, 58, 48, 0, -110, -279, -460, -554, -437, 0, 801, 1908, 3161, 4323, 5146, 5444, 5146, 4323, 3161, 1908, 801, 0, -437, -554, -460, -279, -110, 0, 48, 58, 55 },
-    /* 2: HIGH-PASS, -6 dB at 9 kHz. 1 kHz: -60 dB, 6 kHz: -62 dB, 12 kHz: 0 dB */
-    { 51, 47, -37, -146, -84, 229, 426, 0, -810, -839, 615, 2213, 1215, -3545, -9550, 20503, -9550, -3545, 1215, 2213, 615, -839, -810, 0, 426, 229, -84, -146, -37, 47, 51 },
-    /* 3: BAND-PASS, -6 dB at 6 kHz and 12 kHz. 1 kHz: -80 dB, 9 kHz: 0 dB, 18 kHz: -60 dB */
-    { -16, 67, 164, 0, -375, -322, 135, 0, -256, 1182, 2734, 0, -5398, -4993, 3015, 8167, 3015, -4993, -5398, 0, 2734, 1182, -256, 0, 135, -322, -375, 0, 164, 67, -16 },
-};
 static const char *MODE_NAME[4] = { "BYPASS", "LOW-PASS 4k", "HIGH-PASS 9k", "BAND-PASS 6-12k" };
 
 /* ---------- Pmod ADC / DAC (Digilent drivers) ---------- */
@@ -155,7 +131,7 @@ static int hw_fir_calibrate(void)
     hw_fir_set_mode(0);
     int32_t r = 0;
     for (int i = 0; i < 64; i++) r = hw_fir_raw(1000);
-    if (r <= 0) { xil_printf("HW FIR calibration FAILED (raw=%d). Use SW2 = software FIR.\r\n", (int)r); return -1; }
+    if (r <= 0) { xil_printf("HW FIR calibration FAILED (raw=%d). Check FIFO/FIR wiring.\r\n", (int)r); return -1; }
     int best_k = 0; int32_t best_err = 0x7FFFFFFF;
     for (int k = 0; k <= 20; k++) {
         int32_t expect = 32767000 >> k;
@@ -167,45 +143,6 @@ static int hw_fir_calibrate(void)
     return 0;
 }
 
-/* ---------- Software FIR (circular buffer, 64-bit accumulate) ---------- */
-static int32_t xbuf[NTAPS];
-static int     xpos = 0;
-
-static void fir_reset(void)
-{
-    for (int i = 0; i < NTAPS; i++) xbuf[i] = 0;
-    xpos = 0;
-}
-
-static int32_t fir_step(int32_t x, const int16_t *h)
-{
-    xbuf[xpos] = x;
-    int64_t acc = 0;
-    int idx = xpos;
-    for (int k = 0; k < NTAPS; k++) {          /* y[n] = sum h[k] x[n-k] */
-        acc += (int64_t)h[k] * xbuf[idx];
-        idx = (idx == 0) ? NTAPS - 1 : idx - 1;
-    }
-    xpos = (xpos == NTAPS - 1) ? 0 : xpos + 1;
-    return (int32_t)((acc + (1 << 14)) >> 15); /* Q1.15 -> integer, rounded */
-}
-
-/* ---------- Built-in test signal: 1 kHz + 9 kHz, 48 samples = 1 ms period ---------- */
-static int16_t test_sig[48];
-static void make_test_signal(void)
-{
-    /* sin() without libm: quarter-wave table for 48 points (sin(2*pi*n/48) * 1000) */
-    static const int16_t s48[48] = {
-        0, 131, 259, 383, 500, 609, 707, 793, 866, 924, 966, 991,
-        1000, 991, 966, 924, 866, 793, 707, 609, 500, 383, 259, 131,
-        0, -131, -259, -383, -500, -609, -707, -793, -866, -924, -966, -991,
-        -1000, -991, -966, -924, -866, -793, -707, -609, -500, -383, -259, -131 };
-    for (int n = 0; n < 48; n++) {
-        int32_t v = s48[n] + s48[(9 * n) % 48];  /* each tone 1000 peak -> about +-0.8 V */
-        test_sig[n] = (int16_t)v;                /* signed, centred on 0 */
-    }
-}
-
 int main(void)
 {
     xil_printf("\r\n=== Zybo FIR filter: Fs=%d Hz, %d taps ===\r\n", FS_HZ, NTAPS);
@@ -214,13 +151,11 @@ int main(void)
     xil_printf("FIFO_DATA @ 0x%08x  FIFO_CFG @ 0x%08x\r\n", (unsigned)FIFOD_BASE, (unsigned)FIFOC_BASE);
     fifo_init(FIFOD_BASE);
     fifo_init(FIFOC_BASE);
-    int hw_ok = (hw_fir_calibrate() == 0);
+    hw_fir_calibrate();   /* sets hw_shift (14 on our board) */
 
     AD1_begin(&ad1, AD1_BASE);
     DA1_begin(&da1, DA1_BASE);
     for (volatile int i = 0; i < 1000; i++) { }   /* AD1 power-up, > 1 us */
-    make_test_signal();
-    fir_reset();
 
     /* Private timer: auto-reload, enabled, prescaler 0, no IRQ */
     Xil_Out32(PTMR_CTRL, 0);
@@ -228,10 +163,9 @@ int main(void)
     Xil_Out32(PTMR_ISR, 1);
     Xil_Out32(PTMR_CTRL, 0x3);
 
-    uint32_t sw_prev = 0xFFFFFFFF, mode = 0, use_test = 0, use_sw = 0, tidx = 0;
+    uint32_t sw_prev = 0xFFFFFFFF, mode = 0;
     uint32_t tick = 0, overruns = 0, max_busy = 0;
     int32_t  last_in = 0, last_out = 0;
-    const int16_t *h = COEFS[0];
 
     while (1) {
         /* wait for the next 1/48000 s tick */
@@ -239,11 +173,8 @@ int main(void)
         Xil_Out32(PTMR_ISR, 1);
 
         /* ---- the real-time part ---- */
-        int32_t x;
-        if (use_test) { x = test_sig[tidx]; tidx = (tidx == 47) ? 0 : tidx + 1; }
-        else          { x = adc_read() - 2048; }      /* 0..4095 -> -2048..2047 */
-
-        int32_t y = (use_sw ? fir_step(x, h) : hw_fir_step(x)) + 2048;  /* back to 0..4095 */
+        int32_t x = adc_read() - 2048;                  /* 0..4095 -> -2048..2047 */
+        int32_t y = hw_fir_step(x) + 2048;              /* filter in the PL, back to 0..4095 */
         if (y < 0) y = 0; else if (y > 4095) y = 4095;
         dac_write(y);
 
@@ -257,17 +188,11 @@ int main(void)
             uint32_t sw = Xil_In32(GPIO_SW) & 0xF;
             if (sw != sw_prev) {
                 mode = sw & 0x3;
-                use_test = (sw >> 3) & 1;
-                use_sw = ((sw >> 2) & 1) || !hw_ok;
-                h = COEFS[mode];
-                fir_reset();
-                hw_fir_set_mode(mode);
+                hw_fir_set_mode(mode);                  /* FIFO 1 -> FIR config channel */
                 sw_prev = sw;
-                xil_printf("mode %d: %s, filter: %s, input: %s\r\n", (int)mode, MODE_NAME[mode],
-                           use_sw ? "SOFTWARE (ARM)" : "HARDWARE (FIR Compiler)",
-                           use_test ? "TEST SIGNAL 1k+9k" : "ADC");
+                xil_printf("mode %d: %s\r\n", (int)mode, MODE_NAME[mode]);
             }
-            Xil_Out32(GPIO_LED, mode | (use_sw << 2) | (use_test << 3));
+            Xil_Out32(GPIO_LED, mode);
         }
         if (tick >= 5u * FS_HZ) {   /* every ~5 s */
             tick = 0;
